@@ -1,0 +1,158 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YDK CITY</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial;overflow:hidden}
+#top{height:55px;display:flex;justify-content:space-around;align-items:center;background:#101827}
+#top strong{color:#35d9ff;font-size:20px}
+canvas{display:block;width:100%;height:calc(100vh - 55px)}
+#menu{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:#14243bee;padding:25px;border-radius:18px;text-align:center;width:85%;max-width:350px}
+#menu h1{color:#35d9ff}
+button{border:0;background:#08a9e0;color:white;padding:15px 25px;border-radius:12px;font-size:17px;font-weight:bold}
+#controls{position:absolute;bottom:20px;width:100%;display:flex;justify-content:space-between;padding:15px}
+#controls button{font-size:25px}
+</style>
+</head>
+<body>
+<div id="top">
+<strong>🚘 YDK CITY</strong>
+<span>HIZ: <b id="speed">0</b> KM/H</span>
+<span>PUAN: <b id="score">0</b></span>
+</div>
+<canvas id="road"></canvas>
+<div id="menu">
+<h1>YDK CITY</h1>
+<p>Şehir sürüşüne hazır mısın?</p>
+<button onclick="startGame()">OYUNA BAŞLA</button>
+</div>
+<div id="controls">
+<button onclick="move(-1)">◀</button>
+<button onclick="move(1)">▶</button>
+</div>
+<script>
+const canvas=document.getElementById("road");
+const ctx=canvas.getContext("2d");
+let W,H,carX,traffic=[],score=0,speed=0,frame=0,running=false;
+let keys={};
+let particles=[],shake=0;
+
+function resize(){
+W=canvas.width=innerWidth;
+H=canvas.height=innerHeight-55;
+carX=W/2;
+}
+resize();window.onresize=resize;
+
+function drawCar(x,y,color){
+ctx.fillStyle="#111";
+ctx.fillRect(x-19,y-20,6,15);
+ctx.fillRect(x+13,y-20,6,15);
+ctx.fillRect(x-19,y+10,6,15);
+ctx.fillRect(x+13,y+10,6,15);
+ctx.fillStyle=color;
+ctx.fillRect(x-15,y-29,30,58);
+ctx.fillStyle="#a9eaff";
+ctx.fillRect(x-10,y-20,20,13);
+ctx.fillStyle="#fff4a0";
+ctx.fillRect(x-11,y+22,7,4);
+ctx.fillRect(x+4,y+22,7,4);
+}
+
+function draw(){
+ctx.save();
+if(shake>0){ctx.translate(Math.random()*shake-shake/2,Math.random()*shake-shake/2);shake*=.85}
+ctx.fillStyle="#507e50";ctx.fillRect(0,0,W,H);
+
+// Şehir binaları
+for(let i=0;i<12;i++){
+let y=(i*110+frame*2)%(H+110)-100;
+ctx.fillStyle=i%2?"#8c9ba8":"#c0a58a";
+ctx.fillRect(5,y,W*.18,75);
+ctx.fillRect(W*.82,y,W*.18,75);
+ctx.fillStyle="#ffe29a";
+for(let j=0;j<3;j++){
+ctx.fillRect(15+j*18,y+12,9,13);
+ctx.fillRect(W*.84+j*18,y+12,9,13);
+}
+}
+
+// Yol
+let roadW=W*.54,left=(W-roadW)/2;
+ctx.fillStyle="#363a42";ctx.fillRect(left,0,roadW,H);
+ctx.fillStyle="white";
+ctx.fillRect(left+5,0,4,H);
+ctx.fillRect(left+roadW-9,0,4,H);
+ctx.strokeStyle="#fff0bf";ctx.lineWidth=5;
+ctx.setLineDash([35,35]);ctx.lineDashOffset=-frame*4;
+ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();
+ctx.setLineDash([]);
+
+traffic.forEach(t=>drawCar(t.x,t.y,t.color));
+drawCar(carX,H-100,"#10aaff");
+
+// Parçacıklar
+particles.forEach(p=>{
+ctx.globalAlpha=Math.max(0,p.life/35);
+ctx.fillStyle=p.color;
+ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();
+p.x+=p.vx;p.y+=p.vy;p.life--;
+});
+ctx.globalAlpha=1;
+particles=particles.filter(p=>p.life>0);
+ctx.restore();
+
+if(!running)return;
+frame++;score++;
+speed=Math.min(140,40+Math.floor(score/30));
+if(keys.ArrowLeft||keys.a)carX-=5;
+if(keys.ArrowRight||keys.d)carX+=5;
+carX=Math.max(left+25,Math.min(left+roadW-25,carX));
+
+if(frame%75===0){
+traffic.push({x:left+roadW*(.25+Math.random()*.5),y:-60,color:["#e84b4b","#f3bd36","#a76ce0"][Math.floor(Math.random()*3)]});
+}
+traffic.forEach(t=>t.y+=3+speed/60);
+traffic=traffic.filter(t=>t.y<H+60);
+
+for(let t of traffic){
+if(Math.abs(t.x-carX)<29&&Math.abs(t.y-(H-100))<48){
+endGame();return;
+}
+}
+document.getElementById("score").textContent=Math.floor(score/10);
+document.getElementById("speed").textContent=speed;
+requestAnimationFrame(draw);
+}
+
+function move(dir){carX+=dir*35}
+function startGame(){
+traffic=[];particles=[];score=0;frame=0;speed=40;shake=0;
+running=true;
+document.getElementById("menu").style.display="none";
+draw();
+}
+function endGame(){
+running=false;shake=20;
+for(let i=0;i<45;i++){
+let a=Math.random()*Math.PI*2,v=2+Math.random()*6;
+particles.push({x:carX,y:H-100,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:35,color:["#ffdc35","#ff7426","#fff","#ed3030"][i%4]});
+}
+draw();
+document.getElementById("menu").style.display="block";
+document.getElementById("menu").innerHTML=
+`<h1 style="color:#ff513b">💥 ÇARPIŞMA!</h1>
+<p>Yolculuk sona erdi.</p>
+<p>Puanın: ${Math.floor(score/10)}</p>
+<button onclick="startGame()">TEKRAR OYNA</button>`;
+}
+window.addEventListener("keydown",e=>keys[e.key]=true);
+window.addEventListener("keyup",e=>keys[e.key]=false);
+draw();
+</script>
+</body>
+</html>
